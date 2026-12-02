@@ -64,6 +64,7 @@
         <button class="tab-btn" data-tab="ofensas">📸 Fotos & Ofensas</button>
         <button class="tab-btn admin-only hidden" data-tab="financeiro">💰 Financeiro</button>
         <button class="tab-btn admin-only hidden" data-tab="usuarios">🔐 Usuários</button>
+        <button class="tab-btn admin-only hidden" data-tab="relatorio">📋 Relatório</button>
       </nav>
     </header>
 
@@ -248,6 +249,70 @@
           </p>
           <div id="lista-membros-admin">
             <p class="hint">Carregando...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== ABA RELATÓRIO (SÓ ADMIN) ========== -->
+      <section id="relatorio" class="tab-content">
+        <div class="card">
+          <div class="relatorio-header">
+            <div>
+              <h2 style="border:none;margin:0;padding:0;">📋 Relatório de Gravações</h2>
+              <p class="hint" style="text-align:left; padding: 6px 0 0;">
+                Histórico completo de registros encontrados no Firebase (churrascos, fotos, comentários, membros, casais, financeiro, ofensas e novos logs).
+              </p>
+            </div>
+            <div class="relatorio-acoes">
+              <button type="button" id="btn-atualizar-relatorio" class="btn-primary relatorio-btn">🔄 Atualizar</button>
+              <button type="button" id="btn-exportar-relatorio" class="btn-secondary relatorio-btn">⬇️ Exportar CSV</button>
+            </div>
+          </div>
+
+          <div class="stats-grid relatorio-stats">
+            <div class="stat-card">
+              <div class="label">Total de Gravações</div>
+              <div class="value" id="rel-total">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="label">Churrascos</div>
+              <div class="value" id="rel-churrascos">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="label">Fotos & Comentários</div>
+              <div class="value" id="rel-midia">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="label">Logs de Atividade</div>
+              <div class="value" id="rel-logs">0</div>
+            </div>
+          </div>
+
+          <div class="relatorio-filtros">
+            <select id="rel-filtro-tipo" title="Filtrar por tipo">
+              <option value="todos">📂 Todos os tipos</option>
+              <option value="churrasco">🔥 Churrascos</option>
+              <option value="foto">📸 Fotos</option>
+              <option value="comentario_foto">💬 Comentários (Fotos)</option>
+              <option value="membro">👤 Membros</option>
+              <option value="dupla">👥 Casais / Duplas</option>
+              <option value="financeiro">💰 Financeiro</option>
+              <option value="ofensa">😈 Ofensas (antigas)</option>
+              <option value="comentario_ofensa">💬 Comentários (Ofensas)</option>
+              <option value="log">📝 Logs (novas ações)</option>
+            </select>
+
+            <input type="date" id="rel-filtro-inicio" title="Data inicial" onclick="try { this.showPicker(); } catch (e) {}" />
+            <input type="date" id="rel-filtro-fim" title="Data final" onclick="try { this.showPicker(); } catch (e) {}" />
+            <input type="text" id="rel-filtro-busca" placeholder="🔍 Buscar por autor, descrição..." />
+            <button type="button" id="btn-limpar-filtros-rel" class="btn-excluir" style="margin-top:0;">✖️ Limpar</button>
+          </div>
+
+          <div id="relatorio-aviso" class="relatorio-aviso hidden"></div>
+          <div id="relatorio-resumo-filtro" class="relatorio-resumo"></div>
+
+          <div id="lista-relatorio">
+            <p class="hint">Clique em "🔄 Atualizar" ou aguarde o carregamento...</p>
           </div>
         </div>
       </section>

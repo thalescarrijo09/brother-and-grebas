@@ -43,6 +43,8 @@ let duplas = [];
 let churrascos = [];
 let ofensas = [];
 let unsubscribes = [];
+let _relatorioRegistros = [];
+let _relatorioCarregado = false;
 
 // ===== LOGIN =====
 const formLogin = document.getElementById('form-login');
@@ -104,6 +106,8 @@ onAuthStateChanged(auth, (user) => {
   } else {
     currentUser = null;
     isAdmin = false;
+    _relatorioRegistros = [];
+    _relatorioCarregado = false;
     telaLogin.classList.remove('hidden');
     appContainer.classList.add('hidden');
   }
@@ -116,6 +120,10 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById(btn.dataset.tab).classList.add('active');
+
+    if (btn.dataset.tab === 'relatorio' && isAdmin && !_relatorioCarregado) {
+      carregarRelatorio();
+    }
   });
 });
 
@@ -123,6 +131,23 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 function nomeAtual() {
   if (!currentUser) return 'Anônimo';
   return currentUser.displayName || currentUser.email.split('@')[0];
+}
+
+async function registrarLog(tipo, acao, detalhes = '') {
+  try {
+    if (!currentUser) return;
+    await addDoc(collection(db, 'logs'), {
+      tipo,
+      acao,
+      detalhes,
+      autor: nomeAtual(),
+      uid: currentUser.uid,
+      criadoEm: serverTimestamp()
+    });
+  } catch (err) {
+    // Não interrompe a operação principal caso as regras do Firestore ainda não liberem a coleção 'logs'
+    console.warn('Aviso ao registrar log:', err);
+  }
 }
 
 async function uploadImagemImgBB(arquivo) {
@@ -207,6 +232,7 @@ document.getElementById('form-usuario').addEventListener('submit', async (e) => 
       criadoPor: currentUser.uid,
       criadoEm: serverTimestamp()
     });
+    await registrarLog('membro', 'Criado', `${nome} (${email})`);
 
     status.style.color = '#7aff7a';
     status.textContent = '✅ Conta e membro criados!';
@@ -266,6 +292,7 @@ document.getElementById('form-dupla').addEventListener('submit', async (e) => {
       criadoPor: currentUser.uid,
       criadoEm: serverTimestamp()
     });
+    await registrarLog('dupla', 'Criada', nomeDupla);
     status.style.color = '#7aff7a';
     status.textContent = '✅ Casal criado!';
     e.target.reset();
@@ -299,6 +326,7 @@ window.excluirDupla = async (duplaId) => {
   if (!confirm(`Excluir o casal "${d.nome}"?\n\nOs churrascos já realizados por ela continuam no histórico e no ranking.`)) return;
   try {
     await deleteDoc(doc(db, 'duplas', duplaId));
+    await registrarLog('dupla', 'Excluída', d.nome);
   } catch (err) {
     console.error(err);
     alert('Erro: ' + err.message);
@@ -366,6 +394,7 @@ window.excluirDadosMembro = async (membroId) => {
 
     // 4) Apaga o documento do membro
     await deleteDoc(doc(db, 'membros', membroId));
+    await registrarLog('membro', 'Excluído', `${m.nome}${m.email ? ` (${m.email})` : ''}`);
 
     alert('✅ Dados do membro excluídos. Lembra de remover o login no console do Firebase.');
   } catch (err) {
@@ -418,6 +447,7 @@ document.getElementById('form-agenda').addEventListener('submit', async (e) => {
     criadoPorNome: nomeAtual(),
     criadoEm: serverTimestamp()
   });
+  await registrarLog('churrasco', 'Agendado', `Data ${formatarData(data)} — ${nomeResp}${obs ? ` | ${obs}` : ''}`);
   e.target.reset();
   alert('🔥 Churrasco agendado!');
 });
@@ -481,6 +511,7 @@ window.excluirChurrasco = async (id) => {
   }
   if (!confirm('Excluir este churrasco?')) return;
   await deleteDoc(doc(db, 'churrascos', id));
+  await registrarLog('churrasco', 'Excluído', `Data ${formatarData(c.data)} — ${c.responsavelNome}`);
 };
 
 // ===== PRESENÇA (POR MEMBRO) =====
@@ -512,9 +543,20 @@ document.getElementById('select-churrasco-presenca').addEventListener('change', 
 document.getElementById('btn-salvar-presenca').addEventListener('click', async () => {
   const id = document.getElementById('btn-salvar-presenca').dataset.churrascoId;
   if (!id) return;
+  const churrasco = churrascos.find(c => c.id === id);
   const presentes = Array.from(document.querySelectorAll('#lista-presenca-membros input:checked')).map(i => i.value);
   if (!confirm('Salvar presença e marcar churrasco como REALIZADO?')) return;
-  await updateDoc(doc(db, 'churrascos', id), { presentes, realizado: true });
+  await updateDoc(doc(db, 'churrascos', id), {
+    presentes,
+    realizado: true,
+    atualizadoEm: serverTimestamp(),
+    finalizadoPor: nomeAtual()
+  });
+  await registrarLog(
+    'churrasco',
+    'Presença salva / Realizado',
+    `${churrasco ? `Data ${formatarData(churrasco.data)} — ${churrasco.responsavelNome}` : id} (${presentes.length} presentes)`
+  );
   alert('✅ Presença salva! Rankings atualizados.');
   document.getElementById('select-churrasco-presenca').value = '';
   document.getElementById('lista-presenca-membros').innerHTML = '';
@@ -632,6 +674,7 @@ document.getElementById('form-financeiro').addEventListener('submit', async (e) 
       atualizadoEm: serverTimestamp(),
       atualizadoPor: nomeAtual()
     });
+    await registrarLog('financeiro', 'Saldo atualizado', formatarReal(saldo));
     status.style.color = '#7aff7a';
     status.textContent = '✅ Saldo atualizado!';
     e.target.reset();
@@ -891,13 +934,15 @@ document.getElementById('form-foto').addEventListener('submit', async (e) => {
 
   try {
     const fotoUrl = await uploadImagemImgBB(arquivo);
+    const legendaFinal = legenda || 'Sem legenda';
     await addDoc(collection(db, 'fotos'), {
       fotoUrl,
-      legenda: legenda || 'Sem legenda',
+      legenda: legendaFinal,
       autor: nomeAtual(),
       uid: currentUser.uid,
       criadoEm: serverTimestamp()
     });
+    await registrarLog('foto', 'Postada', legendaFinal);
     fecharModalAddFoto();
   } catch (err) {
     console.error('Erro ao postar foto:', err);
@@ -985,6 +1030,7 @@ function renderGaleriaFotos() {
             await deleteDoc(doc(db, 'fotos', id, 'comentarios', com.id));
           }
           await deleteDoc(doc(db, 'fotos', id));
+          await registrarLog('foto', 'Excluída', f.legenda || 'Sem legenda');
         } catch (err) {
           console.error('Erro ao excluir foto:', err);
           alert('Erro ao excluir.');
@@ -1040,11 +1086,12 @@ function abrirModalVerFoto(id, foto, dataFmt) {
   btnEditar.onclick = () => {
     const novaLegenda = prompt('✏️ Editar legenda:', foto.legenda || '');
     if (novaLegenda === null) return; // cancelou
-    const legendaLimpa = novaLegenda.trim();
-    updateDoc(doc(db, 'fotos', id), { legenda: legendaLimpa || 'Sem legenda' })
+    const legendaLimpa = novaLegenda.trim() || 'Sem legenda';
+    updateDoc(doc(db, 'fotos', id), { legenda: legendaLimpa, editadoEm: serverTimestamp() })
       .then(() => {
-        elLegenda.textContent = legendaLimpa || 'Sem legenda';
-        foto.legenda = legendaLimpa || 'Sem legenda';
+        elLegenda.textContent = legendaLimpa;
+        foto.legenda = legendaLimpa;
+        registrarLog('foto', 'Legenda editada', legendaLimpa);
       })
       .catch((err) => {
         console.error('Erro ao editar legenda:', err);
@@ -1065,6 +1112,7 @@ function abrirModalVerFoto(id, foto, dataFmt) {
         uid: currentUser.uid,
         criadoEm: serverTimestamp()
       });
+      await registrarLog('comentario_foto', 'Comentado', `Foto "${foto.legenda || 'Sem legenda'}": ${texto}`);
       textarea.value = '';
     } catch (err) {
       console.error('Erro ao comentar:', err);
@@ -1103,6 +1151,7 @@ function abrirModalVerFoto(id, foto, dataFmt) {
           if (!confirm('Excluir esse comentário?')) return;
           try {
             await deleteDoc(doc(db, 'fotos', id, 'comentarios', cid));
+            await registrarLog('comentario_foto', 'Excluído', `Foto "${foto.legenda || 'Sem legenda'}": ${c.texto || ''}`);
           } catch (err) { console.error(err); }
         });
       }
@@ -1138,8 +1187,9 @@ const estadoPaginacao = {}; // guarda a página atual de cada lista
  * @param {string} containerId - id do elemento que recebe os itens
  * @param {Array} itens - array de dados já ordenado
  * @param {Function} renderItem - recebe um item e retorna string HTML
+ * @param {number} [porPagina=ITENS_POR_PAGINA] - quantidade de itens por página
  */
-function paginar(containerId, itens, renderItem) {
+function paginar(containerId, itens, renderItem, porPagina = ITENS_POR_PAGINA) {
   const container = document.getElementById(containerId);
   if (!container) return;
 
@@ -1158,7 +1208,7 @@ function paginar(containerId, itens, renderItem) {
     return; // a função que chamou já cuidou da mensagem "sem dados"
   }
 
-  const totalPaginas = Math.ceil(itens.length / ITENS_POR_PAGINA);
+  const totalPaginas = Math.ceil(itens.length / porPagina);
 
   // Garante que a página atual existe e é válida
   let pagina = estadoPaginacao[containerId] ?? 0;
@@ -1167,8 +1217,8 @@ function paginar(containerId, itens, renderItem) {
   estadoPaginacao[containerId] = pagina;
 
   // Fatia os itens da página atual
-  const inicio = pagina * ITENS_POR_PAGINA;
-  const fatia = itens.slice(inicio, inicio + ITENS_POR_PAGINA);
+  const inicio = pagina * porPagina;
+  const fatia = itens.slice(inicio, inicio + porPagina);
 
   container.innerHTML = fatia.map(renderItem).join('');
 
@@ -1208,16 +1258,443 @@ document.addEventListener('click', (e) => {
 window.reRenderPaginado = (alvo) => {
   switch (alvo) {
     case 'lista-ranking':
-    case 'lista-sumido':   renderRankings(); break;
-    case 'lista-agenda':   renderAgenda();   break;
+    case 'lista-sumido':    renderRankings(); break;
+    case 'lista-agenda':    renderAgenda();   break;
     case 'lista-historico': renderHistorico(); break;
-    case 'galeria-fotos':  if (window._reRenderFotos) window._reRenderFotos(); break;
+    case 'galeria-fotos':   if (window._reRenderFotos) window._reRenderFotos(); break;
+    case 'lista-relatorio': renderRelatorio(); break;
   }
 };
 
+// ============================================
+// RELATÓRIO DE GRAVAÇÕES (SÓ ADMIN)
+// ============================================
+const RELATORIO_POR_PAGINA = 15;
+
+const RELATORIO_TIPOS = {
+  churrasco:         { label: '🔥 Churrasco' },
+  foto:              { label: '📸 Foto' },
+  comentario_foto:   { label: '💬 Comentário (Foto)' },
+  membro:            { label: '👤 Membro' },
+  dupla:             { label: '👥 Casal / Dupla' },
+  financeiro:        { label: '💰 Financeiro' },
+  ofensa:            { label: '😈 Ofensa (antiga)' },
+  comentario_ofensa: { label: '💬 Comentário (Ofensa)' },
+  log:               { label: '📝 Log de Atividade' }
+};
+
+function toDateSafe(val) {
+  if (!val) return null;
+  if (typeof val.toDate === 'function') return val.toDate();
+  if (val instanceof Date) return isNaN(val.getTime()) ? null : val;
+  if (typeof val.seconds === 'number') return new Date(val.seconds * 1000);
+  if (typeof val === 'string') {
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  return null;
+}
+
+function formatarDataHoraBR(dateObj) {
+  if (!dateObj) return 'Sem data registrada';
+  return dateObj.toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+}
+
+async function carregarRelatorio() {
+  if (!isAdmin) return;
+
+  const lista = document.getElementById('lista-relatorio');
+  const avisoEl = document.getElementById('relatorio-aviso');
+  const btnAtualizar = document.getElementById('btn-atualizar-relatorio');
+
+  if (lista) lista.innerHTML = '<p class="hint">⏳ Buscando todas as gravações no Firebase...</p>';
+  if (avisoEl) { avisoEl.classList.add('hidden'); avisoEl.textContent = ''; }
+  if (btnAtualizar) btnAtualizar.disabled = true;
+
+  const registros = [];
+  const avisos = [];
+  const uidParaNome = { [ADMIN_UID]: 'Admin' };
+
+  const lerColecao = async (nome) => {
+    try {
+      return await getDocs(collection(db, nome));
+    } catch (err) {
+      console.warn(`Erro ao ler coleção "${nome}":`, err);
+      avisos.push(`Coleção "${nome}" indisponível (${err.code || 'erro de permissão'}).`);
+      return null;
+    }
+  };
+
+  const resolverAutor = (uid, nomeDireto) => {
+    if (nomeDireto) return nomeDireto;
+    if (uid && uidParaNome[uid]) return uidParaNome[uid];
+    if (uid) return `UID: ${uid.slice(0, 8)}...`;
+    return 'Não informado';
+  };
+
+  try {
+    const [membrosSnap, duplasSnap, churrascosSnap, fotosSnap, ofensasSnap, logsSnap, finResult] = await Promise.all([
+      lerColecao('membros'),
+      lerColecao('duplas'),
+      lerColecao('churrascos'),
+      lerColecao('fotos'),
+      lerColecao('ofensas'),
+      lerColecao('logs'),
+      getDoc(doc(db, 'config', 'financeiro')).catch((err) => {
+        console.warn('Erro ao ler config/financeiro:', err);
+        avisos.push(`Documento "config/financeiro" indisponível (${err.code || 'erro de permissão'}).`);
+        return null;
+      })
+    ]);
+
+    // 1) Membros (monta mapa UID -> nome primeiro)
+    if (membrosSnap) {
+      membrosSnap.forEach((docSnap) => {
+        const m = docSnap.data();
+        if (m.uid && m.nome) uidParaNome[m.uid] = m.nome;
+      });
+      membrosSnap.forEach((docSnap) => {
+        const m = docSnap.data();
+        const dataObj = toDateSafe(m.criadoEm);
+        registros.push({
+          id: docSnap.id,
+          tipo: 'membro',
+          dataObj,
+          dataTexto: formatarDataHoraBR(dataObj),
+          autor: resolverAutor(m.criadoPor),
+          detalhes: `Cadastro de membro: ${m.nome || 'Sem nome'}${m.email ? ` (${m.email})` : ''}`
+        });
+      });
+    }
+
+    // 2) Duplas / Casais
+    if (duplasSnap) {
+      duplasSnap.forEach((docSnap) => {
+        const d = docSnap.data();
+        const dataObj = toDateSafe(d.criadoEm);
+        registros.push({
+          id: docSnap.id,
+          tipo: 'dupla',
+          dataObj,
+          dataTexto: formatarDataHoraBR(dataObj),
+          autor: resolverAutor(d.criadoPor),
+          detalhes: `Cadastro de casal/dupla: ${d.nome || `${d.membro1Nome || '?'} & ${d.membro2Nome || '?'}`}`
+        });
+      });
+    }
+
+    // 3) Churrascos
+    if (churrascosSnap) {
+      churrascosSnap.forEach((docSnap) => {
+        const c = docSnap.data();
+        const criadoObj = toDateSafe(c.criadoEm);
+        const atualizadoObj = toDateSafe(c.atualizadoEm);
+        const fallbackObj = !criadoObj && c.data ? new Date(`${c.data}T12:00:00`) : null;
+        const dataObj = criadoObj || (fallbackObj && !isNaN(fallbackObj.getTime()) ? fallbackObj : null);
+        const dataTexto = criadoObj
+          ? formatarDataHoraBR(criadoObj)
+          : (c.data ? `${formatarData(c.data)} (data do evento)` : 'Sem data registrada');
+
+        const statusTxt = c.realizado
+          ? `Realizado (${(c.presentes || []).length} presentes${atualizadoObj ? ` • finalizado em ${formatarDataHoraBR(atualizadoObj)}` : ''})`
+          : 'Agendado';
+
+        const partes = [
+          `Evento em ${formatarData(c.data) || '—'}`,
+          `Responsável: ${c.responsavelNome || '—'}`,
+          statusTxt
+        ];
+        if (c.obs) partes.push(`Obs: ${c.obs}`);
+
+        registros.push({
+          id: docSnap.id,
+          tipo: 'churrasco',
+          dataObj,
+          dataTexto,
+          autor: resolverAutor(c.criadoPor, c.criadoPorNome),
+          detalhes: partes.join(' • ')
+        });
+      });
+    }
+
+    // 4) Fotos + comentários das fotos
+    if (fotosSnap) {
+      const fotosDocs = fotosSnap.docs;
+      fotosDocs.forEach((docSnap) => {
+        const f = docSnap.data();
+        const dataObj = toDateSafe(f.criadoEm);
+        const editObj = toDateSafe(f.editadoEm);
+        registros.push({
+          id: docSnap.id,
+          tipo: 'foto',
+          dataObj,
+          dataTexto: formatarDataHoraBR(dataObj),
+          autor: resolverAutor(f.uid, f.autor),
+          detalhes: `Legenda: "${f.legenda || 'Sem legenda'}"${editObj ? ` (editada em ${formatarDataHoraBR(editObj)})` : ''}`
+        });
+      });
+
+      const comFotosSnaps = await Promise.all(
+        fotosDocs.map((docSnap) =>
+          getDocs(collection(db, 'fotos', docSnap.id, 'comentarios'))
+            .then((snap) => ({ fotoDoc: docSnap, snap }))
+            .catch(() => null)
+        )
+      );
+
+      comFotosSnaps.forEach((item) => {
+        if (!item) return;
+        const legendaFoto = item.fotoDoc.data().legenda || 'Sem legenda';
+        item.snap.forEach((comDoc) => {
+          const com = comDoc.data();
+          const dataObj = toDateSafe(com.criadoEm);
+          registros.push({
+            id: `${item.fotoDoc.id}/${comDoc.id}`,
+            tipo: 'comentario_foto',
+            dataObj,
+            dataTexto: formatarDataHoraBR(dataObj),
+            autor: resolverAutor(com.uid, com.autor),
+            detalhes: `Na foto "${legendaFoto}": ${com.texto || ''}`
+          });
+        });
+      });
+    }
+
+    // 5) Ofensas (antigas) + comentários
+    if (ofensasSnap) {
+      const ofensasDocs = ofensasSnap.docs;
+      ofensasDocs.forEach((docSnap) => {
+        const o = docSnap.data();
+        const dataObj = toDateSafe(o.criadoEm);
+        registros.push({
+          id: docSnap.id,
+          tipo: 'ofensa',
+          dataObj,
+          dataTexto: formatarDataHoraBR(dataObj),
+          autor: resolverAutor(o.uid, o.autor),
+          detalhes: o.texto || '(ofensa com imagem)'
+        });
+      });
+
+      const comOfensasSnaps = await Promise.all(
+        ofensasDocs.map((docSnap) =>
+          getDocs(collection(db, 'ofensas', docSnap.id, 'comentarios'))
+            .then((snap) => ({ ofDoc: docSnap, snap }))
+            .catch(() => null)
+        )
+      );
+
+      comOfensasSnaps.forEach((item) => {
+        if (!item) return;
+        item.snap.forEach((comDoc) => {
+          const com = comDoc.data();
+          const dataObj = toDateSafe(com.criadoEm);
+          registros.push({
+            id: `${item.ofDoc.id}/${comDoc.id}`,
+            tipo: 'comentario_ofensa',
+            dataObj,
+            dataTexto: formatarDataHoraBR(dataObj),
+            autor: resolverAutor(com.uid, com.autor),
+            detalhes: com.texto || ''
+          });
+        });
+      });
+    }
+
+    // 6) Financeiro (última gravação)
+    if (finResult && finResult.exists()) {
+      const fin = finResult.data();
+      if (fin.saldo != null) {
+        const dataObj = toDateSafe(fin.atualizadoEm);
+        registros.push({
+          id: 'config/financeiro',
+          tipo: 'financeiro',
+          dataObj,
+          dataTexto: formatarDataHoraBR(dataObj),
+          autor: fin.atualizadoPor || 'Admin',
+          detalhes: `Saldo atual da caixinha: ${formatarReal(fin.saldo)} (última gravação)`
+        });
+      }
+    }
+
+    // 7) Logs de atividade (novas gravações, edições e exclusões)
+    if (logsSnap) {
+      logsSnap.forEach((docSnap) => {
+        const l = docSnap.data();
+        const dataObj = toDateSafe(l.criadoEm);
+        const tipoOrigem = RELATORIO_TIPOS[l.tipo]?.label || l.tipo || 'Ação';
+        registros.push({
+          id: docSnap.id,
+          tipo: 'log',
+          dataObj,
+          dataTexto: formatarDataHoraBR(dataObj),
+          autor: resolverAutor(l.uid, l.autor),
+          detalhes: `[${tipoOrigem} • ${l.acao || 'Registro'}] ${l.detalhes || ''}`.trim()
+        });
+      });
+    }
+
+    // Ordena do mais recente para o mais antigo (sem data vai para o final)
+    registros.sort((a, b) => {
+      const ta = a.dataObj ? a.dataObj.getTime() : -1;
+      const tb = b.dataObj ? b.dataObj.getTime() : -1;
+      return tb - ta;
+    });
+
+    _relatorioRegistros = registros;
+    _relatorioCarregado = true;
+    estadoPaginacao['lista-relatorio'] = 0;
+
+    // Atualiza contadores gerais
+    const elTotal = document.getElementById('rel-total');
+    const elChurras = document.getElementById('rel-churrascos');
+    const elMidia = document.getElementById('rel-midia');
+    const elLogs = document.getElementById('rel-logs');
+    if (elTotal) elTotal.textContent = registros.length;
+    if (elChurras) elChurras.textContent = registros.filter(r => r.tipo === 'churrasco').length;
+    if (elMidia) elMidia.textContent = registros.filter(r => r.tipo === 'foto' || r.tipo === 'comentario_foto').length;
+    if (elLogs) elLogs.textContent = registros.filter(r => r.tipo === 'log').length;
+
+    if (avisos.length && avisoEl) {
+      avisoEl.textContent = `⚠️ Observação: ${avisos.join(' ')}`;
+      avisoEl.classList.remove('hidden');
+    }
+
+    renderRelatorio();
+  } catch (err) {
+    console.error('Erro ao gerar relatório:', err);
+    if (lista) lista.innerHTML = `<p class="hint">❌ Erro ao carregar relatório: ${escapeHtml(err.message)}</p>`;
+  } finally {
+    if (btnAtualizar) btnAtualizar.disabled = false;
+  }
+}
+
+function obterRegistrosFiltrados() {
+  const tipo = document.getElementById('rel-filtro-tipo')?.value || 'todos';
+  const inicioVal = document.getElementById('rel-filtro-inicio')?.value || '';
+  const fimVal = document.getElementById('rel-filtro-fim')?.value || '';
+  const busca = (document.getElementById('rel-filtro-busca')?.value || '').trim().toLowerCase();
+
+  const inicioMs = inicioVal ? new Date(`${inicioVal}T00:00:00`).getTime() : null;
+  const fimMs = fimVal ? new Date(`${fimVal}T23:59:59.999`).getTime() : null;
+
+  return _relatorioRegistros.filter((r) => {
+    if (tipo !== 'todos' && r.tipo !== tipo) return false;
+    if (inicioMs !== null && (!r.dataObj || r.dataObj.getTime() < inicioMs)) return false;
+    if (fimMs !== null && (!r.dataObj || r.dataObj.getTime() > fimMs)) return false;
+    if (busca) {
+      const label = (RELATORIO_TIPOS[r.tipo]?.label || r.tipo).toLowerCase();
+      const textoCompleto = `${r.dataTexto} ${label} ${r.autor} ${r.detalhes}`.toLowerCase();
+      if (!textoCompleto.includes(busca)) return false;
+    }
+    return true;
+  });
+}
+
+function renderRelatorio() {
+  const lista = document.getElementById('lista-relatorio');
+  const resumo = document.getElementById('relatorio-resumo-filtro');
+  if (!lista) return;
+
+  const filtrados = obterRegistrosFiltrados();
+  if (resumo) {
+    resumo.textContent = `Exibindo ${filtrados.length} de ${_relatorioRegistros.length} registro(s)`;
+  }
+
+  if (!filtrados.length) {
+    lista.innerHTML = '<p class="hint">Nenhum registro encontrado para os filtros selecionados.</p>';
+    paginar('lista-relatorio', [], () => '', RELATORIO_POR_PAGINA);
+    return;
+  }
+
+  paginar('lista-relatorio', filtrados, (r) => {
+    const meta = RELATORIO_TIPOS[r.tipo] || { label: r.tipo };
+    return `
+      <div class="relatorio-item">
+        <div class="relatorio-item-topo">
+          <span class="relatorio-data">📅 ${escapeHtml(r.dataTexto)}</span>
+          <span class="relatorio-badge tipo-${escapeHtml(r.tipo)}">${escapeHtml(meta.label)}</span>
+        </div>
+        <div class="relatorio-autor">👤 Por: <strong>${escapeHtml(r.autor)}</strong></div>
+        <div class="relatorio-detalhes">${escapeHtml(r.detalhes)}</div>
+      </div>
+    `;
+  }, RELATORIO_POR_PAGINA);
+}
+
+function exportarRelatorioCSV() {
+  if (!isAdmin) return;
+  const filtrados = obterRegistrosFiltrados();
+  if (!filtrados.length) {
+    alert('Nenhum registro para exportar.');
+    return;
+  }
+
+  const escCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+  const cabecalho = ['Data', 'Hora', 'Tipo', 'Autor', 'Detalhes', 'ID'].map(escCsv).join(';');
+
+  const linhas = filtrados.map((r) => {
+    const dataCol = r.dataObj ? r.dataObj.toLocaleDateString('pt-BR') : r.dataTexto;
+    const horaCol = r.dataObj ? r.dataObj.toLocaleTimeString('pt-BR') : '';
+    const tipoCol = RELATORIO_TIPOS[r.tipo]?.label || r.tipo;
+    return [dataCol, horaCol, tipoCol, r.autor, r.detalhes, r.id].map(escCsv).join(';');
+  });
+
+  const csv = '\uFEFF' + [cabecalho, ...linhas].join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const hoje = new Date().toISOString().split('T')[0];
+  a.href = url;
+  a.download = `relatorio-brothers-e-grebas-${hoje}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// Eventos dos controles da aba Relatório
+document.getElementById('btn-atualizar-relatorio')?.addEventListener('click', () => {
+  carregarRelatorio();
+});
+
+document.getElementById('btn-exportar-relatorio')?.addEventListener('click', () => {
+  exportarRelatorioCSV();
+});
+
+['rel-filtro-tipo', 'rel-filtro-inicio', 'rel-filtro-fim', 'rel-filtro-busca'].forEach((elId) => {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const evento = elId === 'rel-filtro-busca' ? 'input' : 'change';
+  el.addEventListener(evento, () => {
+    estadoPaginacao['lista-relatorio'] = 0;
+    renderRelatorio();
+  });
+});
+
+document.getElementById('btn-limpar-filtros-rel')?.addEventListener('click', () => {
+  const tipo = document.getElementById('rel-filtro-tipo');
+  const inicio = document.getElementById('rel-filtro-inicio');
+  const fim = document.getElementById('rel-filtro-fim');
+  const busca = document.getElementById('rel-filtro-busca');
+  if (tipo) tipo.value = 'todos';
+  if (inicio) inicio.value = '';
+  if (fim) fim.value = '';
+  if (busca) busca.value = '';
+  estadoPaginacao['lista-relatorio'] = 0;
+  renderRelatorio();
+});
+
 // ===== UTILS =====
 function formatarData(d) {
-  if (!d) return '';
+  if (!d || typeof d !== 'string' || !d.includes('-')) return d || '';
   const [ano, mes, dia] = d.split('-');
   return `${dia}/${mes}/${ano}`;
 }
