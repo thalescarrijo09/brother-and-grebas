@@ -62,6 +62,7 @@
         <button class="tab-btn" data-tab="agenda">📅 Agenda</button>
         <button class="tab-btn" data-tab="presenca">✅ Presença</button>
         <button class="tab-btn" data-tab="ofensas">📸 Fotos & Ofensas</button>
+        <button class="tab-btn" data-tab="aniversarios">🎂 Aniversários</button>
         <button class="tab-btn admin-only hidden" data-tab="financeiro">💰 Financeiro</button>
         <button class="tab-btn admin-only hidden" data-tab="usuarios">🔐 Usuários</button>
         <button class="tab-btn admin-only hidden" data-tab="relatorio">📋 Relatório</button>
@@ -185,6 +186,45 @@
             <button id="btn-nova-foto" class="btn-primary" style="margin:0;width:auto;padding:10px 22px;">📷 Nova Foto</button>
           </div>
           <div id="galeria-fotos" class="galeria-fotos">
+            <p class="hint">Carregando...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== ABA ANIVERSÁRIOS ========== -->
+      <section id="aniversarios" class="tab-content">
+        <div class="card">
+          <h2>🎉 Próximos Aniversários</h2>
+          <p class="hint" style="text-align:left; padding: 0 0 15px;">
+            Fica de olho pra ninguém passar batido sem parabéns (e churrasco!) 🎂🔥
+          </p>
+          <div id="proximos-aniversarios">
+            <p class="hint">Carregando...</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>🎂 Calendário de Aniversários</h2>
+          <div class="aniv-filtros">
+            <select id="aniv-filtro-mes" title="Filtrar por mês">
+              <option value="todos">📅 Todos os meses</option>
+              <option value="atual">🎉 Mês atual</option>
+              <option value="1">Janeiro</option>
+              <option value="2">Fevereiro</option>
+              <option value="3">Março</option>
+              <option value="4">Abril</option>
+              <option value="5">Maio</option>
+              <option value="6">Junho</option>
+              <option value="7">Julho</option>
+              <option value="8">Agosto</option>
+              <option value="9">Setembro</option>
+              <option value="10">Outubro</option>
+              <option value="11">Novembro</option>
+              <option value="12">Dezembro</option>
+            </select>
+            <input type="text" id="aniv-filtro-busca" placeholder="🔍 Buscar nome..." />
+          </div>
+          <div id="lista-aniversarios">
             <p class="hint">Carregando...</p>
           </div>
         </div>

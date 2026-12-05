@@ -201,6 +201,7 @@ function iniciarListeners() {
   }));
 
   carregarFotos();
+  renderAniversarios();
 
 }
 
@@ -1691,6 +1692,184 @@ document.getElementById('btn-limpar-filtros-rel')?.addEventListener('click', () 
   estadoPaginacao['lista-relatorio'] = 0;
   renderRelatorio();
 });
+
+// ============================================
+// ANIVERSÁRIOS DA GALERA
+// ============================================
+const ANIVERSARIOS = [
+  { nome: 'Buka',           dia: 17, mes: 1 },
+  { nome: 'Taciana',        dia: 18, mes: 1 },
+  { nome: 'Bitão',          dia: 21, mes: 1 },
+  { nome: 'Pâmila',         dia: 27, mes: 2 },
+  { nome: 'Cibelle',        dia: 5,  mes: 4 },
+  { nome: 'Cidão',          dia: 5,  mes: 5 },
+  { nome: 'Danielle',       dia: 27, mes: 6 },
+  { nome: 'Jardel',         dia: 1,  mes: 7 },
+  { nome: 'Murilo',         dia: 6,  mes: 7 },
+  { nome: 'Fagner',         dia: 7,  mes: 9 },
+  { nome: 'Janine',         dia: 24, mes: 10 },
+  { nome: 'Thiago',         dia: 25, mes: 10 },
+  { nome: 'Raquel',         dia: 14, mes: 11 },
+  { nome: 'Marcos',         dia: 6,  mes: 12 },
+  { nome: 'Tanaka',         dia: 7,  mes: 12 },
+  { nome: 'Francis',        dia: 12, mes: 12 },
+  { nome: 'Ritchely Maria', dia: null, mes: null }
+];
+
+const MESES_NOMES = [
+  '', 'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+];
+
+const MESES_ABREV = [
+  '', 'JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN',
+  'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'
+];
+
+function normalizarTexto(str) {
+  return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function diasAteAniversario(dia, mes, hojeRef) {
+  if (!dia || !mes) return null;
+  const hoje = new Date(hojeRef.getFullYear(), hojeRef.getMonth(), hojeRef.getDate());
+  let proximo = new Date(hoje.getFullYear(), mes - 1, dia);
+  if (proximo < hoje) {
+    proximo = new Date(hoje.getFullYear() + 1, mes - 1, dia);
+  }
+  return Math.round((proximo - hoje) / 86400000);
+}
+
+function cardAniversarioHtml(item, mesAtual) {
+  const temData = Boolean(item.dia && item.mes);
+  const diaStr = temData ? String(item.dia).padStart(2, '0') : '—';
+  const mesStr = temData ? MESES_ABREV[item.mes] : '???';
+  const ehHoje = item.diasRestantes === 0;
+  const ehAmanha = item.diasRestantes === 1;
+  const ehMesAtual = temData && item.mes === mesAtual;
+
+  let classeCard = 'aniv-card';
+  if (!temData) classeCard += ' sem-data';
+  else if (ehHoje) classeCard += ' hoje';
+  else if (ehMesAtual) classeCard += ' este-mes';
+
+  let badgeHtml = '';
+  if (!temData) {
+    badgeHtml = '<span class="aniv-badge neutro">📌 Data a confirmar</span>';
+  } else if (ehHoje) {
+    badgeHtml = '<span class="aniv-badge hoje">🎂 É HOJE! Parabéns!</span>';
+  } else if (ehAmanha) {
+    badgeHtml = '<span class="aniv-badge amanha">🎈 Amanhã!</span>';
+  } else {
+    badgeHtml = `<span class="aniv-badge neutro">⏳ Em ${item.diasRestantes} dias</span>`;
+    if (ehMesAtual) {
+      badgeHtml = `<span class="aniv-badge">🎉 Este mês</span> ` + badgeHtml;
+    }
+  }
+
+  return `
+    <div class="${classeCard}">
+      <div class="aniv-data-box">
+        <span class="aniv-dia">${diaStr}</span>
+        <span class="aniv-mes-abrev">${mesStr}</span>
+      </div>
+      <div class="aniv-info">
+        <div class="aniv-nome" title="${escapeHtml(item.nome)}">${escapeHtml(item.nome)}</div>
+        <div class="aniv-meta">${badgeHtml}</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderAniversarios() {
+  const containerProx = document.getElementById('proximos-aniversarios');
+  const containerLista = document.getElementById('lista-aniversarios');
+  if (!containerProx || !containerLista) return;
+
+  const agora = new Date();
+  const mesAtual = agora.getMonth() + 1;
+
+  const enriquecidos = ANIVERSARIOS.map((a) => ({
+    ...a,
+    diasRestantes: diasAteAniversario(a.dia, a.mes, agora)
+  }));
+
+  // 1) Próximos aniversários (aniversariantes de hoje + próximos 3)
+  const comDataOrdenadosPorProximidade = enriquecidos
+    .filter((a) => a.diasRestantes !== null)
+    .sort((a, b) => a.diasRestantes - b.diasRestantes || a.nome.localeCompare(b.nome, 'pt-BR'));
+
+  const hojeLista = comDataOrdenadosPorProximidade.filter((a) => a.diasRestantes === 0);
+  const proximos = comDataOrdenadosPorProximidade.slice(0, Math.max(3, hojeLista.length));
+
+  if (!proximos.length) {
+    containerProx.innerHTML = '<p class="hint">Nenhum aniversário com data cadastrada.</p>';
+  } else {
+    containerProx.innerHTML = `
+      <div class="aniv-destaque-grid">
+        ${proximos.map((item) => cardAniversarioHtml(item, mesAtual)).join('')}
+      </div>
+    `;
+  }
+
+  // 2) Lista completa filtrável
+  const filtroMes = document.getElementById('aniv-filtro-mes')?.value || 'todos';
+  const busca = normalizarTexto(document.getElementById('aniv-filtro-busca')?.value || '').trim();
+
+  const filtrados = enriquecidos.filter((a) => {
+    if (busca && !normalizarTexto(a.nome).includes(busca)) return false;
+    if (filtroMes === 'atual') return a.mes === mesAtual;
+    if (filtroMes !== 'todos') return a.mes === Number(filtroMes);
+    return true;
+  });
+
+  if (!filtrados.length) {
+    containerLista.innerHTML = '<p class="hint">Nenhum aniversariante encontrado para esse filtro.</p>';
+    return;
+  }
+
+  // Agrupa por mês em ordem cronológica (Jan -> Dez) + grupo "Data a confirmar" no final
+  const gruposHtml = [];
+  for (let m = 1; m <= 12; m++) {
+    const doMes = filtrados
+      .filter((a) => a.mes === m)
+      .sort((a, b) => a.dia - b.dia || a.nome.localeCompare(b.nome, 'pt-BR'));
+    if (!doMes.length) continue;
+
+    const ehAtual = m === mesAtual;
+    gruposHtml.push(`
+      <div class="aniv-mes-grupo">
+        <div class="aniv-mes-titulo ${ehAtual ? 'mes-atual' : ''}">
+          <span>${ehAtual ? '🎉 ' : '📅 '}${MESES_NOMES[m]}${ehAtual ? ' (Mês atual)' : ''}</span>
+          <span>${doMes.length} ${doMes.length === 1 ? 'aniversariante' : 'aniversariantes'}</span>
+        </div>
+        <div class="aniv-grid">
+          ${doMes.map((item) => cardAniversarioHtml(item, mesAtual)).join('')}
+        </div>
+      </div>
+    `);
+  }
+
+  const semData = filtrados.filter((a) => !a.mes || !a.dia);
+  if (semData.length) {
+    gruposHtml.push(`
+      <div class="aniv-mes-grupo">
+        <div class="aniv-mes-titulo">
+          <span>📌 Data a confirmar</span>
+          <span>${semData.length}</span>
+        </div>
+        <div class="aniv-grid">
+          ${semData.map((item) => cardAniversarioHtml(item, mesAtual)).join('')}
+        </div>
+      </div>
+    `);
+  }
+
+  containerLista.innerHTML = gruposHtml.join('');
+}
+
+document.getElementById('aniv-filtro-mes')?.addEventListener('change', renderAniversarios);
+document.getElementById('aniv-filtro-busca')?.addEventListener('input', renderAniversarios);
 
 // ===== UTILS =====
 function formatarData(d) {

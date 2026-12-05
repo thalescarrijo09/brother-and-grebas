@@ -1544,6 +1544,189 @@ body:not(.dark-mode) .relatorio-badge.tipo-comentario_ofensa { color: #6d28d9; }
   word-break: break-word;
 }
 
+/* ===== ANIVERSÁRIOS ===== */
+.aniv-filtros {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(200px, 1.5fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.aniv-destaque-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+
+.aniv-mes-grupo {
+  margin-bottom: 22px;
+}
+
+.aniv-mes-grupo:last-child {
+  margin-bottom: 0;
+}
+
+.aniv-mes-titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-display);
+  color: var(--text-sub);
+  font-size: 1.08rem;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  padding-bottom: 6px;
+  margin-bottom: 12px;
+  border-bottom: 1.5px solid var(--divider-color);
+}
+
+.aniv-mes-titulo.mes-atual {
+  color: var(--mania-gold);
+  border-bottom-color: rgba(229, 154, 23, 0.45);
+}
+
+.aniv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.aniv-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--surface-item);
+  border: 1px solid var(--border-color);
+  border-left: 5px solid var(--mania-red);
+  border-radius: 10px;
+  padding: 14px 16px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.aniv-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+}
+
+.aniv-card.hoje {
+  border-left-color: var(--mania-gold);
+  border-color: rgba(229, 154, 23, 0.6);
+  background: linear-gradient(135deg, rgba(229, 154, 23, 0.2), rgba(216, 35, 42, 0.12));
+  box-shadow: 0 4px 18px rgba(229, 154, 23, 0.22);
+}
+
+.aniv-card.este-mes {
+  border-left-color: var(--mania-gold);
+}
+
+.aniv-card.sem-data {
+  border-left-color: var(--border-color);
+  opacity: 0.88;
+}
+
+.aniv-data-box {
+  min-width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  background: rgba(216, 35, 42, 0.14);
+  border: 1px solid rgba(216, 35, 42, 0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  flex-shrink: 0;
+}
+
+.aniv-card.hoje .aniv-data-box,
+.aniv-card.este-mes .aniv-data-box {
+  background: rgba(229, 154, 23, 0.2);
+  border-color: rgba(229, 154, 23, 0.5);
+}
+
+.aniv-card.sem-data .aniv-data-box {
+  background: rgba(128, 128, 128, 0.12);
+  border-color: var(--border-color);
+}
+
+.aniv-dia {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--mania-red-bright);
+}
+
+.aniv-card.hoje .aniv-dia,
+.aniv-card.este-mes .aniv-dia {
+  color: var(--mania-gold);
+}
+
+.aniv-card.sem-data .aniv-dia {
+  color: var(--text-muted);
+  font-size: 1.1rem;
+}
+
+.aniv-mes-abrev {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-muted);
+}
+
+.aniv-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.aniv-nome {
+  font-weight: 700;
+  font-size: 1.02rem;
+  color: var(--text-heading);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aniv-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.aniv-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 50px;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background: rgba(216, 35, 42, 0.14);
+  color: var(--mania-red-bright);
+}
+
+.aniv-badge.hoje {
+  background: var(--mania-gold);
+  color: #161616;
+}
+
+.aniv-badge.amanha {
+  background: var(--mania-red);
+  color: var(--mania-white);
+}
+
+.aniv-badge.neutro {
+  background: rgba(140, 133, 123, 0.18);
+  color: var(--text-muted);
+}
+
 /* ===== RODAPÉ INSTITUCIONAL (ESTILO MANIA DE CHURRASCO) ===== */
 .site-footer {
   background: var(--mania-black);
@@ -1660,7 +1843,8 @@ body:not(.dark-mode) .relatorio-badge.tipo-comentario_ofensa { color: #6d28d9; }
     max-height: 55vh;
   }
 
-  .relatorio-filtros {
+  .relatorio-filtros,
+  .aniv-filtros {
     grid-template-columns: 1fr;
   }
 }
