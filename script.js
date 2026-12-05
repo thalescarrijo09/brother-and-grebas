@@ -1697,10 +1697,13 @@ document.getElementById('btn-limpar-filtros-rel')?.addEventListener('click', () 
 // ANIVERSÁRIOS DA GALERA
 // ============================================
 const ANIVERSARIOS = [
+  { nome: 'Flávio',         dia: 16, mes: 1 },
   { nome: 'Buka',           dia: 17, mes: 1 },
   { nome: 'Taciana',        dia: 18, mes: 1 },
   { nome: 'Bitão',          dia: 21, mes: 1 },
+  { nome: 'Karen',          dia: 8,  mes: 2 },
   { nome: 'Pâmila',         dia: 27, mes: 2 },
+  { nome: 'Ritchely Maria', dia: 23, mes: 3 },
   { nome: 'Cibelle',        dia: 5,  mes: 4 },
   { nome: 'Cidão',          dia: 5,  mes: 5 },
   { nome: 'Danielle',       dia: 27, mes: 6 },
@@ -1712,8 +1715,7 @@ const ANIVERSARIOS = [
   { nome: 'Raquel',         dia: 14, mes: 11 },
   { nome: 'Marcos',         dia: 6,  mes: 12 },
   { nome: 'Tanaka',         dia: 7,  mes: 12 },
-  { nome: 'Francis',        dia: 12, mes: 12 },
-  { nome: 'Ritchely Maria', dia: null, mes: null }
+  { nome: 'Francis',        dia: 12, mes: 12 }
 ];
 
 const MESES_NOMES = [
